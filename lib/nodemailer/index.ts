@@ -1,5 +1,10 @@
 import nodemailer from 'nodemailer';
-import {WELCOME_EMAIL_TEMPLATE, NEWS_SUMMARY_EMAIL_TEMPLATE} from "@/lib/nodemailer/templates";
+import {
+    WELCOME_EMAIL_TEMPLATE,
+    NEWS_SUMMARY_EMAIL_TEMPLATE,
+    STOCK_ALERT_UPPER_EMAIL_TEMPLATE,
+    STOCK_ALERT_LOWER_EMAIL_TEMPLATE,
+} from "@/lib/nodemailer/templates";
 
 export const transporter = nodemailer.createTransport({
     service: 'gmail',
@@ -41,4 +46,45 @@ export const sendNewsSummaryEmail = async (
     };
 
     await transporter.sendMail(mailOptions);
+};
+
+const escapeHtml = (text: string) =>
+    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export type PriceAlertEmailData = {
+    email: string;
+    symbol: string;
+    company: string;
+    condition: 'ABOVE' | 'BELOW';
+    /** Already formatted with the currency, e.g. "₹1,750" or "$212.40". */
+    currentPrice: string;
+    targetPrice: string;
+    /** When the price was traded, already formatted. */
+    timestamp: string;
+    alertsUrl: string;
+};
+
+/** Sent once when a price alert fires. */
+export const sendPriceAlertEmail = async (data: PriceAlertEmailData): Promise<void> => {
+    const template = data.condition === 'ABOVE' ? STOCK_ALERT_UPPER_EMAIL_TEMPLATE : STOCK_ALERT_LOWER_EMAIL_TEMPLATE;
+    const values: Record<string, string> = {
+        symbol: data.symbol,
+        company: data.company,
+        currentPrice: data.currentPrice,
+        targetPrice: data.targetPrice,
+        timestamp: data.timestamp,
+        alertsUrl: data.alertsUrl,
+    };
+    const html = template.replace(/{{(\w+)}}/g, (match, key: string) =>
+        key in values ? escapeHtml(values[key]) : match
+    );
+
+    const direction = data.condition === 'ABOVE' ? 'rose above' : 'fell below';
+    await transporter.sendMail({
+        from: `"Signalist Alerts" <signalist@jsmastery.pro>`,
+        to: data.email,
+        subject: `${data.symbol} ${direction} ${data.targetPrice}`,
+        text: `${data.symbol} (${data.company}) ${direction} your alert price of ${data.targetPrice}. It last traded at ${data.currentPrice} (${data.timestamp}). Manage your alerts: ${data.alertsUrl}`,
+        html,
+    });
 };

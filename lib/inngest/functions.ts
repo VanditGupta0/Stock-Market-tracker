@@ -5,6 +5,8 @@ import {getAllUsersForNewsEmail} from "@/lib/actions/user.actions";
 import { getWatchlistSymbolsByEmail } from "@/lib/actions/watchlist.actions";
 import { getNews } from "@/lib/actions/finnhub.actions";
 import { getFormattedTodayDate } from "@/lib/utils";
+import { enforcePaperTraderRules } from "@/lib/paper-trader/backgroundRules";
+import { checkPriceAlerts } from "@/lib/alerts/checkPriceAlerts";
 type UserForNewsEmail = {
     id: string;
     email: string;
@@ -121,5 +123,21 @@ export const sendDailyNewsSummary = inngest.createFunction(
         })
 
         return { success: true, message: 'Daily news summary emails sent successfully' }
+    }
+)
+
+/**
+ * Every 5 minutes on weekdays (UTC), which covers NSE (03:45-10:00 UTC) and US (13:30-21:00 UTC)
+ * trading hours. Both steps skip prices that haven't changed, so off-hours runs do no writes.
+ * Send the `app/check.prices` event to run it by hand.
+ */
+export const checkPrices = inngest.createFunction(
+    { id: 'check-prices', concurrency: { limit: 1 } },
+    [ { event: 'app/check.prices' }, { cron: '*/5 * * * 1-5' } ],
+    async ({ step }) => {
+        // Separate steps, so a failure in one doesn't stop or repeat the other.
+        const paperTrader = await step.run('enforce-paper-trader-rules', enforcePaperTraderRules);
+        const priceAlerts = await step.run('check-price-alerts', checkPriceAlerts);
+        return { paperTrader, priceAlerts };
     }
 )

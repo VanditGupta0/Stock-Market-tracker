@@ -1,10 +1,12 @@
 import { getWatchlistItems } from '@/lib/actions/watchlist.actions';
+import { getPriceAlerts } from '@/lib/actions/priceAlert.actions';
+import PriceAlertsSection from '@/components/alerts/PriceAlertsSection';
 import WatchlistPageClient from '@/components/WatchlistPageClient';
 import { Star } from 'lucide-react';
 import Link from 'next/link';
 
 const WatchlistPage = async () => {
-    const items = await getWatchlistItems();
+    const [items, alerts] = await Promise.all([getWatchlistItems(), getPriceAlerts()]);
 
     return (
         <div className="flex flex-col gap-6">
@@ -34,6 +36,10 @@ const WatchlistPage = async () => {
             ) : (
                 <WatchlistPageClient items={items} />
             )}
+
+            <div className="border-t border-gray-700 pt-6">
+                <PriceAlertsSection initialAlerts={alerts} />
+            </div>
         </div>
     );
 };

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { auth } from '@/lib/better-auth/auth';
 import { headers } from 'next/headers';
 import { connectToDatabase } from '@/database/mongoose';
@@ -78,7 +79,19 @@ export async function POST(request: Request) {
         }
 
         account.lastScanAt = new Date();
-        await account.save();
+        try {
+            await account.save();
+        } catch (err) {
+            if (err instanceof mongoose.Error.VersionError) {
+                return NextResponse.json(
+                    {
+                        error: 'Your account was updated by the background price check while placing this order. Nothing was bought or sold. Please try again.',
+                    },
+                    { status: 409 }
+                );
+            }
+            throw err;
+        }
         await recordSnapshot(userId, account);
 
         const t = result.trade;

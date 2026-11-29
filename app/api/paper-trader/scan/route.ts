@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { auth } from '@/lib/better-auth/auth';
 import { headers } from 'next/headers';
 import { connectToDatabase } from '@/database/mongoose';
@@ -10,7 +11,7 @@ import {
     inr,
     loadRiskSettings,
     recordSnapshot,
-    setPositionPrice,
+    refreshPositionPrices,
 } from '@/lib/paper-trader/execution';
 
 /**
@@ -41,17 +42,22 @@ export async function POST() {
         await ensureBaselineSnapshot(userId, account);
 
         // Revalue open positions at live prices. Without a live quote, keep the last known price.
-        const stalePositions: string[] = [];
-        for (const pos of account.positions) {
-            const quote = quotes.get(pos.symbol.toUpperCase());
-            if (quote) setPositionPrice(pos, quote.priceInInr, quote.asOf);
-            else stalePositions.push(pos.symbol);
-        }
+        const { stale: stalePositions } = refreshPositionPrices(account, quotes);
 
         const riskExits = applyRiskRules(account, risk);
 
         account.lastScanAt = new Date();
-        await account.save();
+        try {
+            await account.save();
+        } catch (err) {
+            if (err instanceof mongoose.Error.VersionError) {
+                return NextResponse.json(
+                    { error: 'Your account was just updated by the background price check. Please refresh and try again.' },
+                    { status: 409 }
+                );
+            }
+            throw err;
+        }
         await recordSnapshot(userId, account);
 
         const parts: string[] = [];

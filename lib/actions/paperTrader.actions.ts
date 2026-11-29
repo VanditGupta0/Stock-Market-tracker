@@ -157,17 +157,25 @@ export async function resetPaperTraderAccount(newBudget?: number): Promise<Seria
 
     const budget = newBudget && newBudget >= 1000 ? newBudget : existing.budget;
 
-    existing.budget = budget;
-    existing.cash = budget;
-    existing.realizedProfit = 0;
-    existing.totalTrades = 0;
-    existing.winningTrades = 0;
-    existing.positions = [] as unknown as PaperTraderDoc['positions'];
-    existing.trades = [] as unknown as PaperTraderDoc['trades'];
-    existing.lastScanAt = new Date();
-    await existing.save();
-
-    const refreshed = await PaperTrader.findById(existing._id).lean<PaperTraderDoc>();
+    // One atomic write, so a reset always wins. Bumping the version makes any order or background
+    // price check that loaded the old account fail on save instead of bringing old positions back.
+    const refreshed = await PaperTrader.findOneAndUpdate(
+        { userId },
+        {
+            $set: {
+                budget,
+                cash: budget,
+                realizedProfit: 0,
+                totalTrades: 0,
+                winningTrades: 0,
+                positions: [],
+                trades: [],
+                lastScanAt: new Date(),
+            },
+            $inc: { __v: 1 },
+        },
+        { new: true }
+    ).lean<PaperTraderDoc>();
     if (!refreshed) return null;
     return serializeAccount(refreshed);
 }
@@ -197,10 +205,11 @@ export async function addPaperTraderFunds(amount: number): Promise<AddFundsResul
     // Chart point before the deposit, so the chart has a starting point at the old budget.
     await ensureBaselineSnapshot(userId, existing);
 
-    // Atomic increment, so a deposit can't be lost to a trade saving the account at the same time.
+    // Atomic increment. Bumping the version too makes an order or background price check that
+    // loaded the account before this deposit fail on save, instead of writing back the old cash.
     const updated = await PaperTrader.findOneAndUpdate(
         { userId },
-        { $inc: { cash: value, budget: value }, $set: { lastScanAt: new Date() } },
+        { $inc: { cash: value, budget: value, __v: 1 }, $set: { lastScanAt: new Date() } },
         { new: true }
     );
     if (!updated) return { ok: false, error: 'Could not add funds. Please try again.' };

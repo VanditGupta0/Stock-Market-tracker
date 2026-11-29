@@ -22,6 +22,46 @@ export function setPositionPrice(pos: IPaperPosition, price: number, asOf: Date)
     pos.unrealizedProfitPercent = pos.costBasis > 0 ? (pos.unrealizedProfit / pos.costBasis) * 100 : 0;
 }
 
+/**
+ * Revalue open positions from `quotes`. A position with no quote keeps its last known price.
+ * With `onlyNewer`, a quote is only used when it traded after the position's current price, so
+ * nothing changes while the market is closed.
+ */
+export function refreshPositionPrices(
+    account: PaperTraderDoc,
+    quotes: Map<string, LiveQuote>,
+    { onlyNewer = false }: { onlyNewer?: boolean } = {}
+) {
+    const updated: string[] = [];
+    const stale: string[] = [];
+    for (const pos of account.positions) {
+        const quote = quotes.get(pos.symbol.toUpperCase());
+        if (!quote) {
+            stale.push(pos.symbol);
+            continue;
+        }
+        const lastPricedAt = pos.priceUpdatedAt ? new Date(pos.priceUpdatedAt).getTime() : 0;
+        if (onlyNewer && quote.asOf.getTime() <= lastPricedAt) continue;
+        setPositionPrice(pos, quote.priceInInr, quote.asOf);
+        updated.push(pos.symbol);
+    }
+    return { updated, stale };
+}
+
+/** Load stop-loss / take-profit rules for many users at once (defaults for users who never saved any). */
+export async function loadRiskSettingsFor(userIds: string[]): Promise<Map<string, RiskSettings>> {
+    const docs = await PaperTraderRisk.find({ userId: { $in: userIds } }).lean();
+    const byUser = new Map<string, RiskSettings>(userIds.map((id) => [id, DEFAULT_RISK_SETTINGS]));
+    for (const doc of docs) {
+        byUser.set(doc.userId, {
+            enabled: doc.enabled,
+            stopLossPercent: doc.stopLossPercent,
+            takeProfitPercent: doc.takeProfitPercent,
+        });
+    }
+    return byUser;
+}
+
 /** The user's stop-loss / take-profit rules (defaults if never saved). */
 export async function loadRiskSettings(userId: string): Promise<RiskSettings> {
     const doc = await PaperTraderRisk.findOne({ userId }).lean();

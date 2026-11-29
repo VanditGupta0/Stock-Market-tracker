@@ -155,7 +155,10 @@ const PaperTraderSchema = new Schema<PaperTraderDoc>(
         trades: { type: [PaperTradeSchema], default: [] },
         lastScanAt: { type: Date, default: Date.now },
     },
-    { timestamps: true }
+    // The background price check and the user's own orders can save the same account at the same
+    // time. With optimistic concurrency the later save fails with a VersionError instead of
+    // silently overwriting the earlier one.
+    { timestamps: true, optimisticConcurrency: true }
 );
 
 export const PaperTrader: Model<PaperTraderDoc> =
