@@ -31,8 +31,8 @@ export const connectToDatabase = async () => {
         throw err;
     }
 
-    const maskedUri = MONGODB_URI.replace(/:([^:@]{1,})@/, ':****@');
-    console.log(`Connected to database ${process.env.NODE_ENV} - ${maskedUri}`);
+    // Never log the connection string: it holds the username, password and cluster address.
+    console.log(`Connected to MongoDB (${process.env.NODE_ENV})`);
 
     return cached.conn;
 }
