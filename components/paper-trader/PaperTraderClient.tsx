@@ -13,6 +13,7 @@ import {
     PieChart,
     RotateCcw,
     PlusCircle,
+    Download,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -382,6 +383,19 @@ const PaperTraderClient = ({
                     onClick={() => setActiveTab('positions')}
                     label={`Open Positions (${positions.length})`}
                 />
+                {(activeTab === 'trades' ? trades.length : positions.length) > 0 && (
+                    <Button
+                        asChild
+                        variant="ghost"
+                        size="sm"
+                        className="ml-auto mb-1 gap-2 text-gray-400 hover:text-gray-100"
+                    >
+                        <a href={`/api/paper-trader/export?type=${activeTab}`} download>
+                            <Download className="h-4 w-4" />
+                            Export CSV
+                        </a>
+                    </Button>
+                )}
             </div>
 
             {/* Content */}

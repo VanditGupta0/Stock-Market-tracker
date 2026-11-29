@@ -31,6 +31,7 @@ import {
     Target,
     Search,
     Info,
+    Download,
 } from "lucide-react";
 
 // Each cycle calls Gemini and fetches live quotes, so auto-pilot runs once a minute.
@@ -428,9 +429,22 @@ export default function AgentPage() {
                             />
                         </div>
 
-                        <div className="flex items-center gap-1.5 text-xs text-slate-400 bg-white/[0.02] border border-white/5 rounded-xl px-3 py-2">
-                            <Info className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                            <span>Click any trade to reveal its thesis, news catalyst, and targets.</span>
+                        <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5 text-xs text-slate-400 bg-white/[0.02] border border-white/5 rounded-xl px-3 py-2">
+                                <Info className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                                <span>Click any trade to reveal its thesis, news catalyst, and targets.</span>
+                            </div>
+                            {sortedTrades.length > 0 && (
+                                <a
+                                    href="/api/agent/export?type=trades"
+                                    download
+                                    title="Download the full trade log, including the AI's reasoning, as CSV"
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-amber-400/50 hover:text-white transition-colors"
+                                >
+                                    <Download className="h-3.5 w-3.5" />
+                                    Export CSV
+                                </a>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -484,6 +498,17 @@ export default function AgentPage() {
                             </p>
                         </div>
                     </div>
+                    {portfolio.positions.length > 0 && (
+                        <a
+                            href="/api/agent/export?type=positions"
+                            download
+                            title="Download the open positions as CSV"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-cyan-400/50 hover:text-white transition-colors"
+                        >
+                            <Download className="h-3.5 w-3.5" />
+                            Export CSV
+                        </a>
+                    )}
                 </div>
 
                 {portfolio.positions.length === 0 ? (
