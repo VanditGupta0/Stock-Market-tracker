@@ -10,10 +10,11 @@ A full-stack stock market tracker. Sign up, search any stock, read live charts a
 - **Stock detail pages.** Each symbol gets a candlestick chart, a baseline chart, technical analysis, company profile and financials.
 - **Search.** Press `Ctrl/Cmd + K` to open a command-palette search backed by the Finnhub API. Input is debounced by 300ms to keep API calls down.
 - **Watchlist.** Add or remove stocks with one click. Each watchlist belongs to the signed-in user and is stored in MongoDB.
+- **Price alerts.** Set "email me when INFY falls to ₹1,800" from any stock page. Whether it fires above or below is worked out from the live price. Alerts are checked every 5 minutes while markets are open, each one emails you once, and you manage them on the watchlist page.
 - **Authentication.** Email and password sign up and sign in with session cookies. Sign up also collects country, investment goals, risk tolerance and preferred industry.
 - **Personalized emails.** A welcome email written by Gemini from your sign-up profile, plus a daily news digest built from the stocks on your watchlist (it falls back to general market news if your watchlist is empty).
 - **AI Paper Trader** (`/paper-trader`). Start a virtual account with a budget of your choice. Each scan fetches live prices (Yahoo Finance for NSE stocks, Finnhub for US stocks) and the latest market news, asks Gemini for buy/sell decisions, and executes them against your virtual cash at the live price. Includes:
-  - **Stop-loss and take-profit rules** you can turn on and tune (default 5% / 10%). They are applied to open positions before the AI makes new decisions.
+  - **Stop-loss and take-profit rules** you can turn on and tune (default 5% / 10%). They are checked automatically every 5 minutes while markets are open, as well as when you refresh prices, so a stop-loss fires even when the page is closed.
   - **Performance chart** of portfolio value over time, saved after every scan.
   - Open positions revalued at live prices on every scan, with the time of each price, plus trade history and a detail view with the AI's reasoning for each trade.
   - Everything is stored per user in MongoDB, so it follows you across devices.
@@ -29,7 +30,7 @@ A full-stack stock market tracker. Sign up, search any stock, read live charts a
 | Styling | Tailwind CSS 4, shadcn/ui, Radix UI |
 | Database | MongoDB with Mongoose |
 | Auth | Better Auth (MongoDB adapter, email and password) |
-| Background jobs | Inngest (event-driven functions and a cron) |
+| Background jobs | Inngest (event-driven functions and two crons) |
 | AI | Google Gemini (through Inngest for emails, and directly for paper-trader decisions) |
 | Email | Nodemailer |
 | Market data | Finnhub API (search, company news, profiles, US quotes), Yahoo Finance (NSE quotes for the paper trader), TradingView embedded widgets (charts) |
@@ -57,6 +58,7 @@ A few decisions worth pointing out:
 - **Per-user data isolation.** Watchlist queries always filter by the session's `userId`, and a compound unique index on `userId + symbol` stops duplicate entries.
 - **Async emails with Inngest.** Sign up fires an `app/user.created` event and returns immediately. Inngest generates the welcome email in the background with retries, so a slow mail server never blocks account creation.
 - **Daily digest cron.** A scheduled function runs at `0 12 * * *` (12:00 UTC). It loads users, fetches news for each user's watchlist symbols, summarizes it with Gemini and sends the email.
+- **Price check cron.** `check-prices` runs every 5 minutes on weekdays (`*/5 * * * 1-5`, UTC), which covers NSE and US trading hours. It revalues paper trader positions and applies stop-loss / take-profit rules, then checks price alerts. It only uses prices that traded since the last check, so off-hours runs write nothing. Saves use optimistic concurrency, so a background update and a user's own order can't overwrite each other.
 - **Caching.** Finnhub requests use Next.js `revalidate` (1 hour for profiles, 30 minutes for search, 5 minutes for news). `searchStocks` is wrapped in React `cache()` to dedupe calls in one render.
 - **Connection reuse.** The Mongoose connection is cached on `global` so serverless invocations don't open a new connection every time.
 - **Risk rules before AI.** In each paper-trader scan, stop-loss and take-profit exits run first, then Gemini decides on new trades. Trades are checked for affordability before they execute, and every scan saves a snapshot for the performance chart.
@@ -77,7 +79,7 @@ app/
 components/          UI, forms, TradingView widget wrapper, search, watchlist
   paper-trader/      paper-trader dashboard, positions, trades, risk rules, performance chart
   agent/             thought stream, trade reasoning cards, breaking-news simulator
-database/            Mongoose connection and models (watchlist, paper trader, risk settings, snapshots)
+database/            Mongoose connection and models (watchlist, price alerts, paper trader, risk settings, snapshots)
 hooks/               useDebounce, useTradingViewWidget
 lib/
   actions/           server actions (auth, user, watchlist, finnhub, paper trader, risk settings)

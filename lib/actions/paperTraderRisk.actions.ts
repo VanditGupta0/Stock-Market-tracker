@@ -1,5 +1,6 @@
 'use server';
 
+import mongoose from 'mongoose';
 import { connectToDatabase } from '@/database/mongoose';
 import { PaperTrader } from '@/database/models/paperTrader.model';
 import { PaperTraderRisk } from '@/database/models/paperTraderRisk.model';
@@ -60,14 +61,24 @@ export async function saveRiskSettings(
     await connectToDatabase();
     await PaperTraderRisk.findOneAndUpdate({ userId }, { $set: settings, $setOnInsert: { userId } }, { upsert: true });
 
-    const account = await PaperTrader.findOne({ userId });
-    if (account && account.positions.length > 0) {
+    // Move the levels on open positions too. Retry if the background price check saved the
+    // account in between (optimistic concurrency makes our save fail rather than overwrite it).
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        const account = await PaperTrader.findOne({ userId });
+        if (!account || account.positions.length === 0) break;
         for (const pos of account.positions) {
             const levels = levelsFor(pos.avgBuyPrice, settings);
             pos.stopLoss = levels.stopLoss;
             pos.targetPrice = levels.targetPrice;
         }
-        await account.save();
+        try {
+            await account.save();
+            break;
+        } catch (err) {
+            if (!(err instanceof mongoose.Error.VersionError) || attempt === 3) {
+                return { ok: false, error: 'Your rules were saved, but open positions could not be updated. Please save again.' };
+            }
+        }
     }
 
     return { ok: true, settings };

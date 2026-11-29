@@ -11,13 +11,18 @@ import {
 import { auth } from "@/lib/better-auth/auth";
 import { headers } from "next/headers";
 import { getWatchlistSymbolsByEmail } from "@/lib/actions/watchlist.actions";
+import { getPriceAlerts } from "@/lib/actions/priceAlert.actions";
+import PriceAlertButton from "@/components/alerts/PriceAlertButton";
 
 const StockDetails = async ({ params }: StockDetailsPageProps) => {
     const { symbol } = await params;
     const session = await auth.api.getSession({ headers: await headers() });
-    const watchlistSymbols = session?.user?.email
-        ? await getWatchlistSymbolsByEmail(session.user.email)
-        : [];
+    const [watchlistSymbols, priceAlerts] = session?.user
+        ? await Promise.all([
+              session.user.email ? getWatchlistSymbolsByEmail(session.user.email) : Promise.resolve([]),
+              getPriceAlerts(symbol),
+          ])
+        : [[], []];
     const isInWatchlist = watchlistSymbols.some(
         (s) => s.toUpperCase() === symbol.toUpperCase()
     );
@@ -49,6 +54,9 @@ const StockDetails = async ({ params }: StockDetailsPageProps) => {
                     company={symbol.toUpperCase()}
                     isInWatchlist={isInWatchlist}
                 />
+                {session?.user && (
+                    <PriceAlertButton symbol={symbol.toUpperCase()} initialAlerts={priceAlerts} />
+                )}
                 <TradingViewWidget
                     scriptUrl={`${scriptUrl}technical-analysis.js`}
                     config={TECHNICAL_ANALYSIS_WIDGET_CONFIG(symbol)}

@@ -11,7 +11,6 @@ Features and fixes to work on later. Remove an item from this file once it's don
 
 ### Most impact for the effort
 
-1. [ ] **Price alerts.** For example: "Tell me when INFY goes below ₹1,800". Store them in a MongoDB collection, check them every few minutes with an Inngest scheduled job, and send an email or an in-app notification. The live quote helper in `lib/market/liveQuotes.ts` already covers NSE and US prices.
 2. [ ] **Combine `/agent` and `/paper-trader` into one portfolio saved in MongoDB.** Then it works on any device and the daily email can include it.
 3. [ ] **A real-time ticker.** Finnhub has a free live price feed (`wss://ws.finnhub.io`) that could update watchlist prices and position P&L as they change.
 
@@ -37,6 +36,5 @@ Features and fixes to work on later. Remove an item from this file once it's don
 
 ## Suggested order
 
-1. **#1** Price alerts
-2. **#2** One portfolio for `/agent` and `/paper-trader`
-3. Quick wins that can go in alongside any of these: fix the `linyt` script name, stop logging the MongoDB username, and add Vitest tests (#12).
+1. **#2** One portfolio for `/agent` and `/paper-trader`
+2. Quick wins that can go in alongside any of these: fix the `linyt` script name, stop logging the MongoDB username, and add Vitest tests (#12).
