@@ -1,0 +1,8 @@
+- [Home](index.md)
+- [The application](application.md)
+- [Journals](journals/index.md)
+    - [Vandit Gupta](journals/1024170307-vandit-gupta/index.md)
+    - [Sambhav Jain](journals/1024170305-sambhav-jain/index.md)
+    - [Abhinav](journals/1024170306-abhinav/index.md)
+    - [Parth Gupta](journals/1024170295-parth-gupta/index.md)
+    - [Jiya Mahajan](journals/1024170296-jiya-mahajan/index.md)
