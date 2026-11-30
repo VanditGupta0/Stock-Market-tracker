@@ -3,6 +3,7 @@
 import {auth} from "@/lib/better-auth/auth";
 import {headers} from "next/headers";
 import {consumeRateLimits, getClientIp} from "@/lib/auth/rateLimit";
+import {inngest} from "@/lib/inngest/client";
 
 const MINUTE = 60_000;
 const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes and try again.';
@@ -10,21 +11,10 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_NAME_LENGTH = 80;
 const MAX_PROFILE_FIELD_LENGTH = 100;
 
-type AuthResult = { success: true; needsVerification?: boolean } | { success: false; error: string };
+type AuthResult = { success: true } | { success: false; error: string };
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
-
-/** better-auth throws a 403 APIError ("Email not verified", code EMAIL_NOT_VERIFIED) for unconfirmed accounts. */
-const isEmailNotVerified = (e: unknown) => {
-    const err = e as { message?: unknown; status?: unknown; body?: { code?: unknown; message?: unknown } } | null;
-    return (
-        err?.body?.code === 'EMAIL_NOT_VERIFIED' ||
-        (typeof err?.message === 'string' && /email not verified/i.test(err.message)) ||
-        (typeof err?.body?.message === 'string' && /email not verified/i.test(err.body.message)) ||
-        err?.status === 'FORBIDDEN'
-    );
-};
 
 export const signUpWithEmail = async (data: SignUpFormData): Promise<AuthResult> => {
     const { email, password, fullName, country, investmentGoals, riskTolerance, preferredIndustry } = data ?? {};
@@ -55,12 +45,21 @@ export const signUpWithEmail = async (data: SignUpFormData): Promise<AuthResult>
             country, investmentGoals, riskTolerance, preferredIndustry,
         };
         await auth.api.signUpEmail({ body });
-        // better-auth has emailed a confirmation link; the welcome email follows once it's clicked.
-        return { success: true, needsVerification: true };
     } catch (e) {
         console.log('Sign up failed', e)
         return { success: false, error: 'Sign up failed. The email may already be registered.' }
     }
+
+    // The account exists and the user is signed in, so a failed welcome email shouldn't fail sign-up.
+    try {
+        await inngest.send({
+            name: 'app/user.created',
+            data: { email: cleanEmail, name, country, investmentGoals, riskTolerance, preferredIndustry },
+        });
+    } catch (e) {
+        console.error('Could not queue the welcome email', e);
+    }
+    return { success: true };
 }
 
 export const signInWithEmail = async (data: SignInFormData): Promise<AuthResult> => {
@@ -79,9 +78,6 @@ export const signInWithEmail = async (data: SignInFormData): Promise<AuthResult>
         await auth.api.signInEmail({ body: { email: cleanEmail, password, callbackURL: '/' } })
         return { success: true }
     } catch (e) {
-        if (isEmailNotVerified(e)) {
-            return { success: false, error: 'Please confirm your email first. We\'ve sent you a new confirmation link.' };
-        }
         console.log('Sign in failed', e)
         return { success: false, error: 'Incorrect email or password.' }
     }

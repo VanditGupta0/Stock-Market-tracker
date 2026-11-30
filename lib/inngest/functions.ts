@@ -1,7 +1,7 @@
 import {inngest} from "@/lib/inngest/client";
 import {NEWS_SUMMARY_EMAIL_PROMPT, PERSONALIZED_WELCOME_EMAIL_PROMPT} from "@/lib/inngest/prompts";
 import {sendNewsSummaryEmail, sendWelcomeEmail} from "@/lib/nodemailer";
-import { getVerifiedUsersForNewsEmail } from "@/lib/data/users";
+import { getUsersForNewsEmail } from "@/lib/data/users";
 import { getWatchlistSymbolsByUserId } from "@/lib/data/watchlist";
 import { getNews } from "@/lib/market/finnhub";
 import { getFormattedTodayDate } from "@/lib/utils";
@@ -61,7 +61,7 @@ export const sendDailyNewsSummary = inngest.createFunction(
     [ { event: 'app/send.daily.news' }, { cron: '0 12 * * *' } ],
     async ({ step }) => {
         // Step #1: Get all users for news delivery
-        const users = await step.run('get-all-users', getVerifiedUsersForNewsEmail)
+        const users = await step.run('get-all-users', getUsersForNewsEmail)
 
         if(!users || users.length === 0) return { success: false, message: 'No users found for news email' };
 
