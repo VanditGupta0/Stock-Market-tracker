@@ -75,29 +75,6 @@ function escapeHtml(text: string) {
         .replace(/'/g, '&#39;');
 }
 
-/** The "confirm your email" message better-auth asks us to send after sign-up. */
-export const sendVerificationEmail = async ({ email, name, url }: { email: string; name: string; url: string }) => {
-    const safeName = escapeHtml(name);
-    const safeUrl = escapeHtml(url);
-    const html = `<!DOCTYPE html>
-<html lang="en"><body style="margin:0;padding:24px;background:#050505;font-family:Arial,sans-serif;color:#CCDADC;">
-  <div style="max-width:520px;margin:0 auto;background:#141414;border:1px solid #30333A;border-radius:8px;padding:32px;">
-    <h1 style="margin:0 0 16px;font-size:22px;color:#FDD458;">Confirm your email</h1>
-    <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">Hi ${safeName}, click the button below to confirm your email address and finish setting up your Signalist account. The link expires in 1 hour.</p>
-    <a href="${safeUrl}" style="display:inline-block;background:#FDD458;color:#000;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:6px;">Confirm email</a>
-    <p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#9095A1;">If you didn't sign up for Signalist, you can ignore this email.</p>
-  </div>
-</body></html>`;
-
-    await transporter.sendMail({
-        from: `"Signalist" <signalist@jsmastery.pro>`,
-        to: email,
-        subject: 'Confirm your Signalist email',
-        text: `Hi ${name}, confirm your Signalist email address: ${url}\n\nIf you didn't sign up, ignore this email.`,
-        html,
-    });
-};
-
 export type PriceAlertEmailData = {
     email: string;
     symbol: string;
