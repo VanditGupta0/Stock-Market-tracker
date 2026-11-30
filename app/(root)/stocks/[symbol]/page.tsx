@@ -13,6 +13,7 @@ import { headers } from "next/headers";
 import { getWatchlistSymbolsByEmail } from "@/lib/actions/watchlist.actions";
 import { getPriceAlerts } from "@/lib/actions/priceAlert.actions";
 import PriceAlertButton from "@/components/alerts/PriceAlertButton";
+import StockChat from "@/components/stock-chat/StockChat";
 
 const StockDetails = async ({ params }: StockDetailsPageProps) => {
     const { symbol } = await params;
@@ -57,6 +58,7 @@ const StockDetails = async ({ params }: StockDetailsPageProps) => {
                 {session?.user && (
                     <PriceAlertButton symbol={symbol.toUpperCase()} initialAlerts={priceAlerts} />
                 )}
+                {session?.user && <StockChat symbol={symbol.toUpperCase()} />}
                 <TradingViewWidget
                     scriptUrl={`${scriptUrl}technical-analysis.js`}
                     config={TECHNICAL_ANALYSIS_WIDGET_CONFIG(symbol)}

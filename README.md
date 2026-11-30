@@ -11,6 +11,7 @@ A full-stack stock market tracker. Sign up, search any stock, read live charts a
 - **Search.** Press `Ctrl/Cmd + K` to open a command-palette search backed by the Finnhub API. Input is debounced by 300ms to keep API calls down.
 - **Watchlist.** Add or remove stocks with one click. Each watchlist belongs to the signed-in user and is stored in MongoDB.
 - **Price alerts.** Set "email me when INFY falls to ₹1,800" from any stock page. Whether it fires above or below is worked out from the live price. Alerts are checked every 5 minutes while markets are open, each one emails you once, and you manage them on the watchlist page.
+- **Ask about this stock.** A Gemini chat on every stock page that answers from the company's profile, financial ratios, a year of price history and the last 7 days of company news, and cites the articles it uses. It says what data it doesn't have instead of guessing, and doesn't give buy/sell calls. On Finnhub's free plan, profile, financials and news are only available for US listings, so NSE stocks get price data, sector and industry only. Limited to 8 questions a minute per user.
 - **Authentication.** Email and password sign up and sign in with session cookies. Sign up also collects country, investment goals, risk tolerance and preferred industry.
 - **Personalized emails.** A welcome email written by Gemini from your sign-up profile, plus a daily news digest built from the stocks on your watchlist (it falls back to general market news if your watchlist is empty).
 - **AI Paper Trader** (`/paper-trader`). Start a virtual account with a budget of your choice. Each scan fetches live prices (Yahoo Finance for NSE stocks, Finnhub for US stocks) and the latest market news, asks Gemini for buy/sell decisions, and executes them against your virtual cash at the live price. Includes:
@@ -76,14 +77,18 @@ app/
   api/inngest/       Inngest serve endpoint
   api/paper-trader/  paper-trader scan endpoint (news, prices, Gemini, risk rules)
   api/agent/         AI trader agent endpoint
+  api/stock-chat/    "Ask about this stock" chat endpoint
 components/          UI, forms, TradingView widget wrapper, search, watchlist
   paper-trader/      paper-trader dashboard, positions, trades, risk rules, performance chart
   agent/             thought stream, trade reasoning cards, breaking-news simulator
+  stock-chat/        "Ask about this stock" chat panel
 database/            Mongoose connection and models (watchlist, price alerts, paper trader, risk settings, snapshots)
 hooks/               useDebounce, useTradingViewWidget
 lib/
   actions/           server actions (auth, user, watchlist, finnhub, paper trader, risk settings)
   agent/             AI trader engine (Gemini + safety checks), strategies, stock list, currency conversion
+  ai/                plain-text Gemini helper
+  stock-chat/        company data gathered for the stock chat (profile, financials, price history, news)
   market/            live stock quotes (Yahoo Finance for NSE, Finnhub for US)
   paper-trader/      trade decisions (Gemini and rule-based fallback), stop-loss / take-profit rules, tradable stock list
   better-auth/       auth config
@@ -141,6 +146,7 @@ Deployed on Vercel at https://agentic-trading-six-puce.vercel.app/. Add the same
 - The AI Trader (`/agent`) and the Paper Trader (`/paper-trader`) are separate portfolios, both stored in MongoDB.
 - The AI Trader trades whenever a cycle runs, including when the market is closed (at the last close).
 - The USD/INR rate is a fixed reference value.
+- The stock chat has no company news or financial ratios for NSE stocks, because Finnhub's free plan doesn't cover Indian listings. Its rate limit is kept in memory, so it isn't shared across server instances.
 
 ## Possible next steps
 

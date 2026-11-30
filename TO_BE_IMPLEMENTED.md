@@ -23,7 +23,6 @@ Features and fixes to work on later. Remove an item from this file once it's don
 
 ### AI features (Gemini is already set up)
 
-9. [ ] **"Ask about this stock" chat on stock pages**, answering from that company's profile, financials and recent news.
 10. [ ] **News sentiment scores** for each watchlist stock, shown over time.
 11. [ ] **A weekly AI review of paper trades**: what worked, what didn't, and which rules to tighten.
 
