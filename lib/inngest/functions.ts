@@ -6,6 +6,7 @@ import { getWatchlistSymbolsByUserId } from "@/lib/data/watchlist";
 import { getNews } from "@/lib/market/finnhub";
 import { getFormattedTodayDate } from "@/lib/utils";
 import { enforcePaperTraderRules } from "@/lib/paper-trader/backgroundRules";
+import { enforceAgentRules } from "@/lib/agent/backgroundRules";
 import { checkPriceAlerts } from "@/lib/alerts/checkPriceAlerts";
 type UserForNewsEmail = {
     id: string;
@@ -128,7 +129,9 @@ export const sendDailyNewsSummary = inngest.createFunction(
 
 /**
  * Every 5 minutes on weekdays (UTC), which covers NSE (03:45-10:00 UTC) and US (13:30-21:00 UTC)
- * trading hours. Both steps skip prices that haven't changed, so off-hours runs do no writes.
+ * trading hours. Revalues paper trader and AI Trader positions (closing any that hit stop-loss or
+ * take-profit), then checks price alerts. Every step skips prices that haven't changed, so off-hours
+ * runs do no writes.
  * Send the `app/check.prices` event to run it by hand.
  */
 export const checkPrices = inngest.createFunction(
@@ -137,7 +140,8 @@ export const checkPrices = inngest.createFunction(
     async ({ step }) => {
         // Separate steps, so a failure in one doesn't stop or repeat the other.
         const paperTrader = await step.run('enforce-paper-trader-rules', enforcePaperTraderRules);
+        const aiTrader = await step.run('enforce-ai-trader-rules', enforceAgentRules);
         const priceAlerts = await step.run('check-price-alerts', checkPriceAlerts);
-        return { paperTrader, priceAlerts };
+        return { paperTrader, aiTrader, priceAlerts };
     }
 )
