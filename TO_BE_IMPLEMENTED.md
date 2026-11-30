@@ -4,7 +4,7 @@ Features and fixes to work on later. Remove an item from this file once it's don
 
 ## Fixes
 
-- [ ] **No tests.** There is no `test` script in `package.json`, and the lint script is misspelled as `linyt`.
+- [ ] **No tests.** There is no `test` script in `package.json`.
 
 ## New features
 
@@ -36,4 +36,4 @@ Features and fixes to work on later. Remove an item from this file once it's don
 ## Suggested order
 
 1. **#2** One portfolio for `/agent` and `/paper-trader`
-2. Quick wins that can go in alongside any of these: fix the `linyt` script name and add Vitest tests (#12).
+2. Quick wins that can go in alongside any of these: add Vitest tests (#12).
