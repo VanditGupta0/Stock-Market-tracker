@@ -1,0 +1,547 @@
+\documentclass{tietreport}
+
+% Import images
+\usepackage{graphicx}
+
+% Bibliography configuration
+\usepackage[
+  date=year,
+  style=alphabetic,
+  backend=biber,
+  sorting=nty,
+  maxnames=5,
+  minnames=3,
+  maxalphanames=4,
+  minalphanames=3,
+  backref=true,
+  doi=false,
+  isbn=false,
+  url=false,
+  eprint=false
+]{biblatex}
+\addbibresource{references.bib}
+
+%% ==================================================
+%% CUSTOMIZE THESE FIELDS FOR YOUR PROJECT
+%% ==================================================
+
+% Course/Lab header
+\TitlePageHeader{%
+  Your Course Code - Course Title%
+}
+
+% Main project title
+\ProjectTitle{%
+  Signalist: AI-Assisted Stock Market Tracker%
+}
+
+% Subtitle or project description
+\ProjectSubTitle{%
+  Live Market Data, Watchlists, Price Alerts and Gemini-Powered Paper Trading%
+}
+
+% Student information (up to 4 students)
+\author{%
+  \texttt{102XXXXXXX} Student Name One \\
+  \texttt{102XXXXXXX} Student Name Two \\
+  \texttt{102XXXXXXX} Student Name Three \\
+  \texttt{102XXXXXXX} Student Name Four%
+}
+
+% Group number, degree, year, program
+\TitlePageSubText{%
+  Group: \texttt{XXXX} BE Third Year, CSE%
+}
+
+% Faculty advisor/guide name
+\AdvisorName{%
+  Dr. Faculty Member Name%
+}
+
+% Evaluation period and department info
+\TitlePageFooterText{{%
+    \large Mid-Semester Evaluation \\[0.2cm]
+    \bfseries Computer Science and Engineering
+    Department%
+  } \\[0.15cm]
+  Thapar Institute of Engineering and Technology,
+  Patiala%
+}
+
+%% ==================================================
+
+\begin{document}
+
+% Generate title page
+\maketitle
+
+% Table of contents (auto-generated from chapters)
+\tableofcontents
+
+% ===== CHAPTER 1: INTRODUCTION =====
+
+\chapter{Introduction}
+
+\section{Background and Context}
+
+More and more retail investors in India now trade
+on the NSE and BSE, and many of them also follow
+US stocks. To keep up with the market they usually
+juggle several tools: a broker app for prices, a
+news site for headlines, a spreadsheet for their
+watchlist, and nothing at all for practising
+trades without risking real money. Large language
+models (LLMs) such as Google Gemini~\cite{gemini}
+can now read market news and summarise it, which
+makes it possible to give every user a personal
+research assistant.
+
+Signalist is a full-stack web application that
+brings these pieces together in one place. A user
+can sign up, search any stock, read live charts
+and company data, build a watchlist, set price
+alerts, ask questions about a stock in plain
+language, and practise trading with two AI paper
+traders that use live prices and live news. The
+application is built with Next.js~\cite{nextjs}
+and MongoDB~\cite{mongodb}, and is deployed on
+Vercel~\cite{vercel}. The source code is available
+on GitHub~\cite{signalistrepo}.
+
+\subsection{Problem Statement}
+
+Beginner investors lack a single, free platform
+where they can (a) follow the stocks they care
+about with live data, (b) receive news that is
+relevant to their own holdings, and (c) learn
+trading by practising with virtual money. Existing
+AI trading demos usually make the problem worse:
+they let the model invent prices, place trades
+without limits, or cite news that was never
+fetched. The problem this project addresses is
+therefore to build a stock tracker and paper
+trading platform in which the AI helps the user,
+but every price comes from a live market feed and
+every AI decision is checked in code against
+explicit risk rules before it changes the
+portfolio.
+
+\section{Project Objectives}
+
+\begin{enumerate}
+  \item \textbf{Objective 1:} Build a secure,
+    multi-user market tracker with email and
+    password authentication, a command-palette
+    stock search, stock detail pages with live
+    charts and financials, a per-user watchlist,
+    and price alerts that are checked every
+    5 minutes during market hours.
+  \item \textbf{Objective 2:} Use Google Gemini to
+    personalise the experience: a welcome email
+    written from the user's sign-up profile, a
+    daily news digest built from the user's
+    watchlist, and an \emph{Ask about this stock}
+    chat that answers only from fetched company
+    data and cites its sources.
+  \item \textbf{Objective 3:} Provide two paper
+    trading modes, an AI Paper Trader and an
+    autonomous AI Trader agent, that trade virtual
+    money at live prices, apply stop-loss and
+    take-profit rules automatically in the
+    background, validate every Gemini trade in
+    code, and store each user's portfolio in
+    MongoDB.
+\end{enumerate}
+
+All three objectives were scoped so that they
+could be built and deployed within the semester
+using free tiers of the services involved
+(MongoDB Atlas, Finnhub, Gemini, Inngest and
+Vercel), and each one can be checked directly in
+the deployed application.
+
+% ===== CHAPTER 2: METHODOLOGY & DESIGN =====
+
+\chapter{Methodology and Design}
+
+\section{System Architecture}
+
+Signalist follows a server-first architecture
+built on the Next.js App Router. Pages are React
+Server Components~\cite{react} that read data on
+the server, and user actions (sign in, watchlist
+changes, trades) run as Server Actions or API
+route handlers. Long-running and scheduled work
+is moved out of the request path into Inngest
+background functions~\cite{inngest}. Chart
+rendering is handled in the browser by embedded
+TradingView widgets~\cite{tradingview}, so the
+server never streams tick data.
+
+\subsection{High-Level Design}
+
+The system has five major components:
+
+\begin{itemize}
+  \item \textbf{Web application (Next.js).}
+    Renders the dashboard, stock pages, watchlist,
+    paper trader, AI Trader, learning guide and
+    engineering pages. Every Server Action and API
+    route re-checks the user's session before
+    touching the database.
+  \item \textbf{Authentication (Better Auth).}
+    Email and password sign up and sign in with
+    session cookies~\cite{betterauth}. Sign up
+    also collects country, investment goals, risk
+    tolerance and preferred industry, which are
+    used to personalise emails.
+  \item \textbf{Database (MongoDB with Mongoose).}
+    Stores users, sessions, watchlists, price
+    alerts, paper trader accounts, risk settings,
+    performance snapshots and AI Trader
+    portfolios~\cite{mongoose}. Every query is
+    filtered by the signed-in user's ID.
+  \item \textbf{Market data providers.} Finnhub
+    for search, company profiles, financials, news
+    and US quotes~\cite{finnhub}; Yahoo Finance's
+    public chart endpoint for NSE quotes, because
+    Finnhub's free plan does not cover Indian
+    listings; TradingView widgets for charts.
+  \item \textbf{Background jobs and AI (Inngest and
+    Gemini).} Inngest runs the welcome email on
+    sign up, a daily news digest cron at 12:00 UTC,
+    and a price check cron every 5 minutes on
+    weekdays. Gemini writes the emails, answers
+    stock chat questions and proposes trades.
+\end{itemize}
+
+A typical request flows as follows: the browser
+calls a Server Action or API route; the server
+verifies the session, reads live quotes and news
+from the market data providers, optionally asks
+Gemini for a summary or trade decision, validates
+the result in code, and writes the outcome to
+MongoDB. Slow work, such as sending email, is
+handed to Inngest as an event so that the user
+never waits for it.
+
+\subsection{Technical Stack}
+
+\begin{itemize}
+  \item \textbf{Framework/Language:} Next.js 16
+    (App Router) with React 19 and TypeScript;
+    styling with Tailwind CSS 4~\cite{tailwind},
+    shadcn/ui and Radix UI components.
+  \item \textbf{Database:} MongoDB Atlas, accessed
+    through Mongoose 8 models, with the connection
+    cached across serverless invocations.
+  \item \textbf{Tools:} Git and GitHub (feature
+    branches merged through pull requests), ESLint,
+    the TypeScript compiler, the Inngest dev server
+    for local background jobs, and Vercel for
+    hosting and deployment.
+  \item \textbf{Libraries:} Better Auth
+    (authentication), Inngest (background jobs and
+    crons), Nodemailer (email delivery), React Hook
+    Form (forms), cmdk (command-palette search),
+    Sonner (notifications), and the Google Gemini
+    API (\texttt{gemini-3.5-flash-lite}) for all AI
+    features.
+\end{itemize}
+
+\section{Implementation Details}
+
+\subsection{Module 1: Core Functionality}
+
+The core module covers everything a user needs to
+follow the market:
+
+\begin{itemize}
+  \item \textbf{Dashboard and stock pages.} The
+    home page shows a market overview, a stock
+    heatmap, top stories and live quotes. Each
+    stock page (\texttt{/stocks/[symbol]}) shows a
+    candlestick chart, a baseline chart, technical
+    analysis, the company profile and financials.
+  \item \textbf{Search.} Pressing Ctrl/Cmd\,+\,K
+    opens a command-palette search backed by the
+    Finnhub API. Input is debounced by 300\,ms and
+    results are cached for 30 minutes to keep API
+    usage low.
+  \item \textbf{Watchlist.} Stocks are added or
+    removed with one click. A compound unique index
+    on \texttt{userId} and \texttt{symbol} prevents
+    duplicate entries.
+  \item \textbf{Price alerts.} From any stock page
+    a user can ask to be emailed when a price
+    crosses a level; whether the alert fires above
+    or below is worked out from the live price.
+    Alerts are checked by the background price
+    check, and each alert emails the user once.
+  \item \textbf{Authentication and security.}
+    Sign up requires a verified email and a
+    password of 8 to 128 characters. Sign in and
+    sign up are rate limited per IP address and
+    per email address, with counters stored in
+    MongoDB so that the limits hold across
+    serverless instances.
+  \item \textbf{Personalised emails.} Sign up fires
+    an \texttt{app/user.created} event; Inngest
+    then asks Gemini to write a welcome email from
+    the user's profile and sends it with
+    Nodemailer. A daily cron builds a news digest
+    from the stocks on each user's watchlist, or
+    from general market news if the watchlist is
+    empty.
+\end{itemize}
+
+\subsection{Module 2: Secondary Features}
+
+The second module adds the AI and paper trading
+features:
+
+\begin{itemize}
+  \item \textbf{AI Paper Trader} (\texttt{/paper-trader}).
+    The user opens a virtual account with a budget
+    of their choice and can trade manually at live
+    prices or run an AI scan. Each scan fetches live
+    prices (Yahoo Finance for NSE, Finnhub for US
+    stocks converted to INR) and the latest news,
+    applies stop-loss and take-profit exits first
+    (default 5\% and 10\%, adjustable), then asks
+    Gemini for new trades and checks each one for
+    affordability before executing it. A snapshot
+    is saved after every scan to draw a performance
+    chart. If Gemini is unavailable, a simple
+    rule-based fallback is used and its trades are
+    labelled as such.
+  \item \textbf{AI Trader agent} (\texttt{/agent}).
+    An autonomous agent trades its own portfolio of
+    13 NSE large caps under one of three strategies
+    (balanced, aggressive or value), each with its
+    own position cap, stop-loss and take-profit.
+    Every Gemini trade is checked in code: only
+    listed stocks, 10--25\% of cash per buy, a
+    per-stock cap, news links must match an
+    article that was actually fetched, no
+    re-buying a stock that was just stopped out,
+    and at most one trade per stock and three
+    trades per cycle. The page shows the agent's
+    step-by-step reasoning, supports auto-pilot
+    (one cycle every 60 seconds), and lets the
+    user test the agent with a hypothetical
+    breaking-news headline.
+  \item \textbf{Background risk management.} The
+    \texttt{check-prices} Inngest cron runs every
+    5 minutes on weekdays. It revalues paper trader
+    and AI Trader positions, applies their
+    stop-loss and take-profit rules without calling
+    Gemini, and checks price alerts. Saves use
+    optimistic concurrency so that a background
+    update and a user's own order cannot overwrite
+    each other.
+  \item \textbf{Ask about this stock.} A Gemini chat
+    on every stock page answers from the company's
+    profile, financial ratios, a year of price
+    history and the last 7 days of news, cites the
+    articles it uses, says what data it does not
+    have instead of guessing, and does not give
+    buy or sell calls. It is limited to
+    8 questions per minute per user.
+  \item \textbf{Learning and export.} A Learn
+    section explains market basics with Indian
+    examples (NSE, BSE, NIFTY~50, Sensex), and both
+    traders can export their trade history as CSV.
+\end{itemize}
+
+% ===== CHAPTER 3: RESULTS & EVALUATION =====
+
+\chapter{Results and Evaluation}
+
+\section{Testing Methodology}
+
+The project was tested as follows:
+
+\begin{itemize}
+  \item \textbf{Unit Testing:} The project does not
+    yet have an automated unit test suite. Each
+    module was instead checked with the TypeScript
+    compiler and ESLint, and the most sensitive
+    logic (risk rules, trade validation and
+    currency conversion) was kept in small, pure
+    functions so that it can be unit tested next.
+  \item \textbf{Integration Testing:} Each feature
+    was built on its own Git branch and tested end
+    to end against the real services (MongoDB
+    Atlas, Finnhub, Yahoo Finance, Gemini and
+    Inngest) before being merged into the main
+    branch through a pull request. Background jobs
+    were tested locally with the Inngest dev
+    server.
+  \item \textbf{Performance Testing:} Formal load
+    testing has not been done. Performance work
+    focused on reducing external API calls through
+    caching, debouncing search input, and moving
+    slow work such as email into background jobs.
+  \item \textbf{User Testing:} Group members used
+    the deployed application on Vercel to sign up,
+    build watchlists, set alerts and run both
+    traders, and the issues they found (for
+    example, INR and USD prices being treated as
+    the same currency, and Finnhub returning
+    errors for NSE symbols) were fixed.
+\end{itemize}
+
+\section{Performance Metrics}
+
+Table~\ref{tab:performance} summarises the main
+limits and schedules that the system enforces,
+taken directly from the implementation.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|r|}
+  \hline
+  \textbf{Mechanism} & \textbf{Requirement} &
+  \textbf{Implemented} \\
+  \hline
+  Search input debounce & Limit API calls & $300$\,ms \\
+  \hline
+  Search result cache & Limit API calls & $30$\,min \\
+  \hline
+  Company profile cache & Limit API calls & $1$\,h \\
+  \hline
+  Background price check & During market hours & Every $5$\,min \\
+  \hline
+  Daily news digest & Once a day & 12:00 UTC \\
+  \hline
+  Agent buy size & Limit risk & $10$--$25\%$ of cash \\
+  \hline
+  Agent trades per cycle & Limit risk & At most $3$ \\
+  \hline
+  Paper trader stop-loss / target & Default rule & $5\%$ / $10\%$ \\
+  \hline
+  Stock chat rate limit & Control AI cost & $8$ per min \\
+  \hline
+  Sign-in rate limit (per email) & Stop brute force & $10$ per $15$\,min \\
+  \hline
+\end{tabular}
+\caption{Implemented Limits and Schedules}
+\label{tab:performance}
+\end{table}
+
+\section{Analysis}
+
+\begin{itemize}
+  \item \textbf{Did we meet our objectives?} Yes.
+    All three objectives are implemented and
+    running in the deployed application: the
+    tracker with search, watchlist and alerts;
+    the Gemini-written emails and stock chat; and
+    both paper traders with background risk rules.
+  \item \textbf{Where did we exceed expectations?}
+    The AI Trader goes beyond a simple demo: every
+    Gemini decision is validated in code, its news
+    citations are checked against articles that
+    were actually fetched, and its reasoning is
+    shown step by step. Background stop-loss and
+    take-profit rules also work while the page is
+    closed.
+  \item \textbf{What challenges did we encounter?}
+    Finnhub's free plan returns HTTP 403 for NSE
+    symbols; Indian and US prices are quoted in
+    different currencies; Gemini sometimes proposes
+    trades that break the risk limits or replies in
+    a format that cannot be read; and background
+    jobs can overlap with a user's own trades.
+  \item \textbf{How did we resolve them?} NSE quotes
+    are fetched from Yahoo Finance and default NSE
+    stock names are stored in the app; all
+    portfolios are kept in INR and USD prices are
+    converted before any money moves; every Gemini
+    trade is validated and resized or rejected in
+    code, with a rule-based fallback when Gemini
+    fails; and portfolio saves use optimistic
+    concurrency.
+\end{itemize}
+
+% ===== CHAPTER 4: CONCLUSION =====
+
+\chapter{Conclusion}
+
+\section{Summary of Work}
+
+We built Signalist, a full-stack stock market
+tracker for Indian and US stocks. It combines
+live charts and company data, a personal
+watchlist, email price alerts, Gemini-written
+welcome and daily digest emails, an \emph{Ask
+about this stock} chat, and two AI paper trading
+modes that use live prices and live news. All
+three project objectives were met, and the
+application is deployed and usable on Vercel.
+
+\section{Key Findings}
+
+\begin{itemize}
+  \item \textbf{Finding 1:} LLMs are useful for
+    reading news and explaining decisions, but they
+    cannot be trusted to follow numeric limits.
+    Enforcing risk rules in code, and rejecting or
+    resizing trades that break them, was essential.
+  \item \textbf{Finding 2:} Background jobs make the
+    product much more reliable. Moving emails,
+    price alerts and stop-loss checks into Inngest
+    kept pages fast and let risk rules run even
+    when no one has the page open.
+  \item \textbf{Finding 3:} Free market data APIs
+    have gaps we did not expect, most notably the
+    lack of NSE coverage on Finnhub's free plan,
+    and the design had to fall back to a second
+    data source for Indian stocks.
+\end{itemize}
+
+\section{Future Work and Recommendations}
+
+The work can be extended in the following ways:
+
+\begin{enumerate}
+  \item Merge the AI Trader and Paper Trader into a
+    single portfolio, and add automated tests and
+    continuous integration for the risk rules and
+    currency conversion.
+  \item Stream real-time prices over the Finnhub
+    WebSocket instead of polling, and use a live
+    USD/INR exchange rate instead of a fixed
+    reference value.
+  \item Add Redis to cache external API calls and to
+    share rate limits for the AI endpoints across
+    server instances.
+  \item Integrate an official NSE data provider to
+    replace the unofficial Yahoo Finance endpoint
+    and to give Indian stocks news and financials
+    in the stock chat.
+  \item Before any real-world use, add stronger
+    monitoring, clear disclaimers that the platform
+    is for education only, and a review of
+    regulatory requirements for investment tools.
+\end{enumerate}
+
+\section{Final Remarks}
+
+This project gave us hands-on experience with
+modern full-stack development: server components,
+authentication, background jobs, third-party
+financial APIs and practical LLM integration.
+Above all, it taught us that AI features are most
+valuable when they are grounded in real data and
+surrounded by clear, code-enforced rules. We hope
+Signalist helps beginner investors learn how the
+market works without risking real money.
+
+% ===== BIBLIOGRAPHY =====
+
+% Print bibliography with heading in TOC
+\printbibliography[heading=bibintoc]
+
+\end{document}

@@ -1,0 +1,19 @@
+# Python tooling for the documentation site only. The app itself is a Node.js project in code/.
+[project]
+name = "signalist-docs"
+version = "0.0.1"
+description = "UCS503 : Software Engineering : Signalist project documentation"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = [
+  "mkdocs",
+  "mkdocs-material",
+  "mkdocs-literate-nav",
+  "mkdocs-section-index",
+  "pymdown-extensions",
+]
+
+[project.urls]
+Homepage = "https://github.com/VanditGupta0/Stock-Market-tracker"
+Issues = "https://github.com/VanditGupta0/Stock-Market-tracker/issues"

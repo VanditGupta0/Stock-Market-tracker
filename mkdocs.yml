@@ -1,0 +1,62 @@
+site_name: "UCS503 : Software Engineering : Signalist"
+site_description: AI-assisted stock market tracker, built for the UCS503P project.
+repo_url: https://github.com/VanditGupta0/Stock-Market-tracker
+repo_name: Stock-Market-tracker
+
+hooks:
+  - assets/mkdocs/journals_hook.py
+
+# Rebuild the preview when journal entries change.
+watch:
+  - journals
+  - code/README.md
+
+plugins:
+  - search
+  - literate-nav:
+      nav_file: summary.md
+  - section-index
+
+theme:
+  name: material
+  features:
+    - navigation.footer
+    - navigation.tracking
+    - navigation.top
+    - content.code.copy
+    - toc.integrate
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    scheme: slate
+    primary: amber
+    accent: orange
+  logo: assets/logo.svg
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/VanditGupta0/Stock-Market-tracker
+      name: Signalist on GitHub
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - footnotes
+  - md_in_html
+  - sane_lists
+  - tables
+  - toc:
+      permalink: true
+      toc_depth: 4
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  # Lets docs pages pull in files from elsewhere in the repo, e.g. code/README.md.
+  - pymdownx.snippets:
+      check_paths: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true

@@ -1,1 +1,1 @@
-@AGENTS.md
+@code/AGENTS.md
