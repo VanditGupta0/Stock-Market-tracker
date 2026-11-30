@@ -14,10 +14,28 @@ export const transporter = nodemailer.createTransport({
     }
 })
 
+const INTRO_PARAGRAPH_OPEN =
+    '<p class="mobile-text" style="margin: 0 0 30px 0; font-size: 16px; line-height: 1.6; color: #CCDADC;">';
+
+/**
+ * Gemini's welcome intro is untrusted text (sign-up profile fields go into its prompt). Keep only
+ * its words and <strong> emphasis, escape everything else, and wrap it in our own paragraph markup.
+ */
+const sanitizeIntro = (intro: string) => {
+    const text = intro
+        .replace(/```(?:html)?/gi, '')
+        .replace(/<(?!\/?strong>)[^>]*>/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const safe = escapeHtml(text).replace(/&lt;(\/?)strong&gt;/g, '<$1strong>');
+    return `${INTRO_PARAGRAPH_OPEN}${safe}</p>`;
+};
+
 export const sendWelcomeEmail = async ({ email, name, intro }: WelcomeEmailData) => {
+    // Replacer functions so "$&"-style sequences in the values are not treated as patterns.
     const htmlTemplate = WELCOME_EMAIL_TEMPLATE
-        .replace('{{name}}', name)
-        .replace('{{intro}}', intro);
+        .replace('{{name}}', () => escapeHtml(name))
+        .replace('{{intro}}', () => sanitizeIntro(intro));
 
     const mailOptions = {
         from: `"Signalist" <signalist@jsmastery.pro>`,
@@ -48,8 +66,37 @@ export const sendNewsSummaryEmail = async (
     await transporter.sendMail(mailOptions);
 };
 
-const escapeHtml = (text: string) =>
-    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function escapeHtml(text: string) {
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/** The "confirm your email" message better-auth asks us to send after sign-up. */
+export const sendVerificationEmail = async ({ email, name, url }: { email: string; name: string; url: string }) => {
+    const safeName = escapeHtml(name);
+    const safeUrl = escapeHtml(url);
+    const html = `<!DOCTYPE html>
+<html lang="en"><body style="margin:0;padding:24px;background:#050505;font-family:Arial,sans-serif;color:#CCDADC;">
+  <div style="max-width:520px;margin:0 auto;background:#141414;border:1px solid #30333A;border-radius:8px;padding:32px;">
+    <h1 style="margin:0 0 16px;font-size:22px;color:#FDD458;">Confirm your email</h1>
+    <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">Hi ${safeName}, click the button below to confirm your email address and finish setting up your Signalist account. The link expires in 1 hour.</p>
+    <a href="${safeUrl}" style="display:inline-block;background:#FDD458;color:#000;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:6px;">Confirm email</a>
+    <p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#9095A1;">If you didn't sign up for Signalist, you can ignore this email.</p>
+  </div>
+</body></html>`;
+
+    await transporter.sendMail({
+        from: `"Signalist" <signalist@jsmastery.pro>`,
+        to: email,
+        subject: 'Confirm your Signalist email',
+        text: `Hi ${name}, confirm your Signalist email address: ${url}\n\nIf you didn't sign up, ignore this email.`,
+        html,
+    });
+};
 
 export type PriceAlertEmailData = {
     email: string;

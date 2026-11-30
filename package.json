@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "linyt": "eslint"
+    "lint": "eslint"
   },
   "dependencies": {
     "@radix-ui/react-popover": "^1.2.0",

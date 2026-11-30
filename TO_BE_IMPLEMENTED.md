@@ -4,7 +4,7 @@ Features and fixes to work on later. Remove an item from this file once it's don
 
 ## Fixes
 
-- [ ] **No tests.** There is no `test` script in `package.json`, and the lint script is misspelled as `linyt`.
+- [ ] **No tests.** There is no `test` script in `package.json`.
 
 ## New features
 
@@ -23,7 +23,6 @@ Features and fixes to work on later. Remove an item from this file once it's don
 
 ### AI features (Gemini is already set up)
 
-9. [ ] **"Ask about this stock" chat on stock pages**, answering from that company's profile, financials and recent news.
 10. [ ] **News sentiment scores** for each watchlist stock, shown over time.
 11. [ ] **A weekly AI review of paper trades**: what worked, what didn't, and which rules to tighten.
 
@@ -36,4 +35,4 @@ Features and fixes to work on later. Remove an item from this file once it's don
 ## Suggested order
 
 1. **#2** One portfolio for `/agent` and `/paper-trader`
-2. Quick wins that can go in alongside any of these: fix the `linyt` script name and add Vitest tests (#12).
+2. Quick wins that can go in alongside any of these: add Vitest tests (#12).
