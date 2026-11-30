@@ -278,6 +278,128 @@ function levelsFor(price: number, strategy: StrategyConfig) {
     };
 }
 
+// ---- Selling and risk exits (shared by the cycle and the background price check) ----
+
+/** Sells `shares` of the position at `index` at `price`, books the cash and P&L, and records the trade. */
+function sellPosition(
+    doc: AgentPortfolioDoc,
+    index: number,
+    shares: number,
+    price: number,
+    reasoning: Omit<IAgentReasoning, 'targetPrice' | 'stopLoss'>
+) {
+    const pos = doc.positions[index];
+    const proceeds = round2(shares * price);
+    const costOfShares = round2((pos.totalCost / pos.shares) * shares);
+    const pnl = round2(proceeds - costOfShares);
+    const pnlPercent = costOfShares > 0 ? round2((pnl / costOfShares) * 100) : 0;
+
+    doc.cash = round2(doc.cash + proceeds);
+    doc.realizedPnL = round2(doc.realizedPnL + pnl);
+    doc.closedTrades += 1;
+    if (pnl > 0) doc.winningTrades += 1;
+
+    const trade: IAgentTrade = {
+        id: newId('trade'),
+        executedAt: new Date(),
+        action: 'SELL',
+        symbol: pos.symbol,
+        name: pos.name,
+        price,
+        shares,
+        totalAmount: proceeds,
+        currency: CURRENCY,
+        realizedPnL: pnl,
+        realizedPnLPercent: pnlPercent,
+        reasoning: { ...reasoning, targetPrice: pos.targetPrice, stopLoss: pos.stopLoss },
+    };
+
+    if (shares >= pos.shares) {
+        doc.positions.splice(index, 1);
+    } else {
+        pos.shares -= shares;
+        pos.totalCost = round2(pos.totalCost - costOfShares);
+    }
+    doc.tradeHistory.unshift(trade);
+    doc.totalTrades += 1;
+    return { pnl, pnlPercent, proceeds, trade };
+}
+
+/**
+ * Sets each position's current price from `quotes`. With `onlyNewer`, a quote is used only if the
+ * exchange traded after the position's last price, so nothing changes while the market is shut.
+ * Returns the symbols that were updated and the symbols with no usable quote.
+ */
+export function revalueAgentPositions(
+    doc: AgentPortfolioDoc,
+    quotes: Map<string, LiveQuote>,
+    { onlyNewer = false }: { onlyNewer?: boolean } = {}
+) {
+    const updated: string[] = [];
+    const stale: string[] = [];
+    for (const pos of doc.positions) {
+        const q = quotes.get(pos.symbol.toUpperCase());
+        if (!q) {
+            stale.push(pos.symbol);
+            continue;
+        }
+        const lastPricedAt = pos.priceUpdatedAt ? new Date(pos.priceUpdatedAt).getTime() : 0;
+        if (onlyNewer && q.asOf.getTime() <= lastPricedAt) continue;
+        pos.currentPrice = q.priceInInr;
+        pos.priceUpdatedAt = q.asOf;
+        updated.push(pos.symbol);
+    }
+    return { updated, stale };
+}
+
+export interface AgentRiskExit {
+    symbol: string;
+    shares: number;
+    price: number;
+    pnl: number;
+    pnlPercent: number;
+    label: 'Stop-loss' | 'Take-profit';
+}
+
+/**
+ * Closes every position whose current price has crossed its stop-loss or take-profit, skipping
+ * symbols in `skip` (positions with no live price). Records each sale in the trade history.
+ */
+export function applyAgentRiskExits(
+    doc: AgentPortfolioDoc,
+    { skip = [], background = false }: { skip?: string[]; background?: boolean } = {}
+): AgentRiskExit[] {
+    const strategy = STRATEGIES[doc.strategy] ?? STRATEGIES.balanced;
+    const exits: AgentRiskExit[] = [];
+    for (let i = doc.positions.length - 1; i >= 0; i--) {
+        const pos = doc.positions[i];
+        if (skip.includes(pos.symbol)) continue;
+        const hitStop = pos.stopLoss > 0 && pos.currentPrice <= pos.stopLoss;
+        const hitTarget = !hitStop && pos.targetPrice > 0 && pos.currentPrice >= pos.targetPrice;
+        if (!hitStop && !hitTarget) continue;
+
+        const label = hitStop ? 'Stop-loss' : 'Take-profit';
+        const level = hitStop ? pos.stopLoss : pos.targetPrice;
+        const price = pos.currentPrice;
+        const shares = pos.shares;
+        const symbol = pos.symbol;
+        const pnlPreview = round2(shares * price - pos.totalCost);
+
+        const { pnl, pnlPercent } = sellPosition(doc, i, shares, price, {
+            thesis: `${label} triggered. ${symbol} traded at ${inr(price)}, past the ${label.toLowerCase()} level of ${inr(level)}, so the whole position was closed automatically${background ? ' by the 5-minute background price check' : ''}.`,
+            newsCatalyst: 'Exit triggered by the strategy’s risk rules, not by news.',
+            marketTrend: `Live price ${inr(price)} vs average buy price ${inr(pos.averageBuyPrice)} (${pct(pos.totalCost > 0 ? (pnlPreview / pos.totalCost) * 100 : 0)}).`,
+            sentimentScore: 0,
+            sentimentLabel: 'Neutral',
+            riskAssessment: `${label} at ${hitStop ? '-' : '+'}${hitStop ? strategy.stopLossPercent : strategy.takeProfitPercent}% from entry.`,
+            allocationReason: `Sold all ${shares} share(s).`,
+            confidence: 100,
+        });
+        exits.push({ symbol, shares, price, pnl, pnlPercent, label });
+    }
+    return exits;
+}
+
 // ---- The cycle ----
 
 export async function runAgentCycle(doc: AgentPortfolioDoc, options: CycleOptions = {}): Promise<CycleResult> {
@@ -299,40 +421,10 @@ export async function runAgentCycle(doc: AgentPortfolioDoc, options: CycleOption
 
     /** Sells `shares` of the position at `index` at `price`. Returns the realized P&L. */
     const sell = (index: number, shares: number, price: number, reasoning: Omit<IAgentReasoning, 'targetPrice' | 'stopLoss'>) => {
-        const pos = doc.positions[index];
-        const proceeds = round2(shares * price);
-        const costOfShares = round2((pos.totalCost / pos.shares) * shares);
-        const pnl = round2(proceeds - costOfShares);
-        const pnlPercent = costOfShares > 0 ? round2((pnl / costOfShares) * 100) : 0;
-
-        doc.cash = round2(doc.cash + proceeds);
-        doc.realizedPnL = round2(doc.realizedPnL + pnl);
-        doc.closedTrades += 1;
-        if (pnl > 0) doc.winningTrades += 1;
-
-        const trade: IAgentTrade = {
-            id: newId('trade'),
-            executedAt: new Date(),
-            action: 'SELL',
-            symbol: pos.symbol,
-            name: pos.name,
-            price,
-            shares,
-            totalAmount: proceeds,
-            currency: CURRENCY,
-            realizedPnL: pnl,
-            realizedPnLPercent: pnlPercent,
-            reasoning: { ...reasoning, targetPrice: pos.targetPrice, stopLoss: pos.stopLoss },
-        };
-
-        if (shares >= pos.shares) {
-            doc.positions.splice(index, 1);
-        } else {
-            pos.shares -= shares;
-            pos.totalCost = round2(pos.totalCost - costOfShares);
-        }
-        record(trade);
-        return { pnl, pnlPercent, proceeds };
+        const result = sellPosition(doc, index, shares, price, reasoning);
+        tradesExecuted += 1;
+        tradedThisCycle.add(result.trade.symbol);
+        return result;
     };
 
     think(
@@ -353,16 +445,7 @@ export async function runAgentCycle(doc: AgentPortfolioDoc, options: CycleOption
     if (breakingNews) think('Ingestion', `Operator breaking headline (unverified): "${breakingNews}".`);
 
     // 2) Revalue positions, then apply stop-loss / take-profit
-    const stale: string[] = [];
-    for (const pos of doc.positions) {
-        const q = quotes.get(pos.symbol.toUpperCase());
-        if (q) {
-            pos.currentPrice = q.priceInInr;
-            pos.priceUpdatedAt = q.asOf;
-        } else {
-            stale.push(pos.symbol);
-        }
-    }
+    const { stale } = revalueAgentPositions(doc, quotes);
     think(
         'Valuation',
         doc.positions.length === 0
@@ -371,34 +454,13 @@ export async function runAgentCycle(doc: AgentPortfolioDoc, options: CycleOption
     );
 
     const closedByRules: string[] = [];
-    for (let i = doc.positions.length - 1; i >= 0; i--) {
-        const pos = doc.positions[i];
-        if (stale.includes(pos.symbol)) continue;
-        const hitStop = pos.stopLoss > 0 && pos.currentPrice <= pos.stopLoss;
-        const hitTarget = !hitStop && pos.targetPrice > 0 && pos.currentPrice >= pos.targetPrice;
-        if (!hitStop && !hitTarget) continue;
-
-        const label = hitStop ? 'Stop-loss' : 'Take-profit';
-        const level = hitStop ? pos.stopLoss : pos.targetPrice;
-        const price = pos.currentPrice;
-        const shares = pos.shares;
-        const symbol = pos.symbol;
-        const pnlPreview = round2(shares * price - pos.totalCost);
-
-        const { pnl, pnlPercent } = sell(i, shares, price, {
-            thesis: `${label} triggered. ${symbol} traded at ${inr(price)}, past the ${label.toLowerCase()} level of ${inr(level)}, so the whole position was closed automatically.`,
-            newsCatalyst: 'Exit triggered by the strategy’s risk rules, not by news.',
-            marketTrend: `Live price ${inr(price)} vs average buy price ${inr(pos.averageBuyPrice)} (${pct(pos.totalCost > 0 ? (pnlPreview / pos.totalCost) * 100 : 0)}).`,
-            sentimentScore: 0,
-            sentimentLabel: 'Neutral',
-            riskAssessment: `${label} at ${hitStop ? '-' : '+'}${hitStop ? strategy.stopLossPercent : strategy.takeProfitPercent}% from entry.`,
-            allocationReason: `Sold all ${shares} share(s).`,
-            confidence: 100,
-        });
-        closedByRules.push(symbol);
+    for (const exit of applyAgentRiskExits(doc, { skip: stale })) {
+        tradesExecuted += 1;
+        tradedThisCycle.add(exit.symbol);
+        closedByRules.push(exit.symbol);
         think(
             'Execution',
-            `EXECUTED SELL (${label.toLowerCase()}): ${symbol} x ${shares} @ ${inr(price)}. Realized ${pnl >= 0 ? '+' : ''}${inr(pnl)} (${pct(pnlPercent)}).`
+            `EXECUTED SELL (${exit.label.toLowerCase()}): ${exit.symbol} x ${exit.shares} @ ${inr(exit.price)}. Realized ${exit.pnl >= 0 ? '+' : ''}${inr(exit.pnl)} (${pct(exit.pnlPercent)}).`
         );
     }
     if (closedByRules.length === 0 && doc.positions.length > 0) {
