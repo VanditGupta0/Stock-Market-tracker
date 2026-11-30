@@ -10,7 +10,7 @@ import {
 } from "@/lib/constants";
 import { auth } from "@/lib/better-auth/auth";
 import { headers } from "next/headers";
-import { getWatchlistSymbolsByEmail } from "@/lib/actions/watchlist.actions";
+import { getWatchlistSymbolsByUserId } from "@/lib/data/watchlist";
 import { getPriceAlerts } from "@/lib/actions/priceAlert.actions";
 import PriceAlertButton from "@/components/alerts/PriceAlertButton";
 import StockChat from "@/components/stock-chat/StockChat";
@@ -20,7 +20,7 @@ const StockDetails = async ({ params }: StockDetailsPageProps) => {
     const session = await auth.api.getSession({ headers: await headers() });
     const [watchlistSymbols, priceAlerts] = session?.user
         ? await Promise.all([
-              session.user.email ? getWatchlistSymbolsByEmail(session.user.email) : Promise.resolve([]),
+              getWatchlistSymbolsByUserId(session.user.id),
               getPriceAlerts(symbol),
           ])
         : [[], []];

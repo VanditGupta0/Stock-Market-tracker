@@ -1,9 +1,9 @@
 import {inngest} from "@/lib/inngest/client";
 import {NEWS_SUMMARY_EMAIL_PROMPT, PERSONALIZED_WELCOME_EMAIL_PROMPT} from "@/lib/inngest/prompts";
 import {sendNewsSummaryEmail, sendWelcomeEmail} from "@/lib/nodemailer";
-import {getAllUsersForNewsEmail} from "@/lib/actions/user.actions";
-import { getWatchlistSymbolsByEmail } from "@/lib/actions/watchlist.actions";
-import { getNews } from "@/lib/actions/finnhub.actions";
+import { getVerifiedUsersForNewsEmail } from "@/lib/data/users";
+import { getWatchlistSymbolsByUserId } from "@/lib/data/watchlist";
+import { getNews } from "@/lib/market/finnhub";
 import { getFormattedTodayDate } from "@/lib/utils";
 import { enforcePaperTraderRules } from "@/lib/paper-trader/backgroundRules";
 import { checkPriceAlerts } from "@/lib/alerts/checkPriceAlerts";
@@ -60,7 +60,7 @@ export const sendDailyNewsSummary = inngest.createFunction(
     [ { event: 'app/send.daily.news' }, { cron: '0 12 * * *' } ],
     async ({ step }) => {
         // Step #1: Get all users for news delivery
-        const users = await step.run('get-all-users', getAllUsersForNewsEmail)
+        const users = await step.run('get-all-users', getVerifiedUsersForNewsEmail)
 
         if(!users || users.length === 0) return { success: false, message: 'No users found for news email' };
 
@@ -69,7 +69,7 @@ export const sendDailyNewsSummary = inngest.createFunction(
             const perUser: Array<{ user: UserForNewsEmail; articles: MarketNewsArticle[] }> = [];
             for (const user of users as UserForNewsEmail[]) {
                 try {
-                    const symbols = await getWatchlistSymbolsByEmail(user.email);
+                    const symbols = await getWatchlistSymbolsByUserId(user.id);
                     let articles = await getNews(symbols);
                     // Enforce max 6 articles per user
                     articles = (articles || []).slice(0, 6);
