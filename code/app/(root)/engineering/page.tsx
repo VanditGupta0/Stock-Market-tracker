@@ -165,7 +165,7 @@ export default function EngineeringPage() {
                             <div className="w-1.5 h-1.5 rounded-full bg-teal-500 mt-2 shrink-0"></div>
                             <div>
                                 <h3 className="text-gray-200 font-medium mb-1">React Cache Deduplication</h3>
-                                <p className="text-sm text-gray-400">The <code className="text-xs bg-gray-800 px-1 py-0.5 rounded text-gray-300">searchStocks</code> function is wrapped in React's native <code className="text-xs bg-gray-800 px-1 py-0.5 rounded text-gray-300">cache()</code> to ensure that if multiple components on the same server render cycle ask for stock data, the query is executed only once.</p>
+                                <p className="text-sm text-gray-400">The <code className="text-xs bg-gray-800 px-1 py-0.5 rounded text-gray-300">searchStocks</code> function is wrapped in React&apos;s native <code className="text-xs bg-gray-800 px-1 py-0.5 rounded text-gray-300">cache()</code> to ensure that if multiple components on the same server render cycle ask for stock data, the query is executed only once.</p>
                             </div>
                         </li>
                         <li className="flex gap-4">
@@ -195,7 +195,7 @@ export default function EngineeringPage() {
                         </li>
                         <li className="flex gap-3">
                             <span className="text-gray-600 mt-0.5">▪</span>
-                            <p><strong>Database Data Isolation:</strong> Watchlist queries mandate that <code className="font-mono text-teal-400/80">userId</code> exactly matches the session ID. Users can absolutely never manipulate or even query a different user's saved data.</p>
+                            <p><strong>Database Data Isolation:</strong> Watchlist queries mandate that <code className="font-mono text-teal-400/80">userId</code> exactly matches the session ID. Users can absolutely never manipulate or even query a different user&apos;s saved data.</p>
                         </li>
                         <li className="flex gap-3">
                             <span className="text-gray-600 mt-0.5">▪</span>
@@ -318,7 +318,7 @@ export default function EngineeringPage() {
                             <div className="shrink-0 text-yellow-500/60 mt-0.5">1</div>
                             <p className="text-sm text-gray-400">
                                 <strong className="text-gray-200 block mb-0.5">Optimistic UI Updates</strong>
-                                Implementing React's <code className="text-xs bg-gray-800 px-1 py-0.5 rounded">useOptimistic</code> for operations like adding/removing watchlist items to make interactions feel perfectly instant without waiting for network latency.
+                                Implementing React&apos;s <code className="text-xs bg-gray-800 px-1 py-0.5 rounded">useOptimistic</code> for operations like adding/removing watchlist items to make interactions feel perfectly instant without waiting for network latency.
                             </p>
                         </div>
                         <div className="flex items-start gap-3">

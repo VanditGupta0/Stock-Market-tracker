@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Star, Trash2, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -17,9 +17,12 @@ const WatchlistButton = ({
     const [inWatchlist, setInWatchlist] = useState(isInWatchlist);
     const [loading, setLoading] = useState(false);
 
-    useEffect(() => {
+    // Follow the prop when the server sends a new value (adjusting state during render, not in an effect).
+    const [prevIsInWatchlist, setPrevIsInWatchlist] = useState(isInWatchlist);
+    if (isInWatchlist !== prevIsInWatchlist) {
+        setPrevIsInWatchlist(isInWatchlist);
         setInWatchlist(isInWatchlist);
-    }, [isInWatchlist]);
+    }
 
     const handleToggle = async (e: React.MouseEvent) => {
         e.preventDefault();
