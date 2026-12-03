@@ -17,6 +17,7 @@ declare global {
     type CountrySelectProps = {
         name: string;
         label: string;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- react-hook-form props are shared by forms with different value types
         control: Control<any>;
         error?: FieldError;
         required?: boolean;
@@ -27,6 +28,7 @@ declare global {
         label: string;
         placeholder: string;
         type?: string;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- react-hook-form props are shared by forms with different value types
         register: UseFormRegister<any>;
         error?: FieldError;
         validation?: RegisterOptions;
@@ -44,6 +46,7 @@ declare global {
         label: string;
         placeholder: string;
         options: readonly Option[];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- react-hook-form props are shared by forms with different value types
         control: Control<any>;
         error?: FieldError;
         required?: boolean;

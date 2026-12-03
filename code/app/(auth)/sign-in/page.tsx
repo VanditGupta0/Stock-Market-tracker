@@ -7,6 +7,14 @@ import FooterLink from '@/components/forms/FooterLink';
 import {signInWithEmail} from "@/lib/actions/auth.action";
 import {toast} from "sonner";
 import {useRouter} from "next/navigation";
+import {useEffect} from "react";
+
+/** Messages for ?error= values that better-auth adds when a confirmation link fails. */
+const VERIFY_ERRORS: Record<string, string> = {
+    token_expired: 'That confirmation link has expired. Sign in to get a new one.',
+    invalid_token: 'That confirmation link is not valid. Sign in to get a new one.',
+    user_not_found: 'No account was found for that confirmation link. Please sign up again.',
+};
 
 const SignIn = () => {
     const router = useRouter()
@@ -21,6 +29,14 @@ const SignIn = () => {
         },
         mode: 'onBlur',
     });
+
+    // Read once on load; window is used so the page needs no Suspense boundary for search params.
+    useEffect(() => {
+        const error = new URLSearchParams(window.location.search).get('error');
+        if (error) {
+            toast.error('Email not confirmed', { description: VERIFY_ERRORS[error] ?? 'The confirmation link did not work. Sign in to get a new one.' });
+        }
+    }, []);
 
     const onSubmit = async (data: SignInFormData) => {
         try {
@@ -46,7 +62,7 @@ const SignIn = () => {
                     placeholder="example@mail.com"
                     register={register}
                     error={errors.email}
-                    validation={{ required: 'Email is required', pattern: /^\w+@\w+\.\w+$/ }}
+                    validation={{ required: 'Email is required', pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/ }}
                 />
 
                 <InputField

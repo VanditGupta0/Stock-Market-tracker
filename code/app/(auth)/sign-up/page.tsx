@@ -10,6 +10,7 @@ import {CountrySelectField} from "@/components/forms/CountrySelectField";
 import {useRouter} from "next/navigation";
 import {toast} from "sonner";
 import {signUpWithEmail} from "@/lib/actions/auth.action";
+import {useState} from "react";
 
 
 
@@ -33,6 +34,8 @@ const SignUp = () => {
         mode: 'onBlur'
     });
 
+    const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+
     const onSubmit = async (data: SignUpFormData) => {
         try {
             const result = await signUpWithEmail(data);
@@ -40,13 +43,30 @@ const SignUp = () => {
                 toast.error('Sign up failed', { description: result.error });
                 return;
             }
-            router.push('/');
+            if (result.needsVerification) setPendingEmail(data.email.trim());
+            else router.push('/');
         } catch (e) {
             console.error(e);
             toast.error('Sign up failed', {
                 description: e instanceof Error ? e.message : 'Failed to create an account.'
             })
         }
+    }
+
+    if (pendingEmail) {
+        return (
+            <>
+                <h1 className="form-title">Check your email</h1>
+                <p className="text-gray-400 leading-relaxed">
+                    We&apos;ve sent a confirmation link to <span className="text-gray-100 font-medium">{pendingEmail}</span>.
+                    Click it to finish creating your account. The link expires in 1 hour.
+                </p>
+                <p className="text-sm text-gray-500 mt-4">
+                    Didn&apos;t get it? Check your spam folder, or sign in to have a new link sent.
+                </p>
+                <FooterLink text="Already confirmed?" linkText="Sign in" href="/sign-in" />
+            </>
+        );
     }
 
     return (
@@ -69,7 +89,7 @@ const SignUp = () => {
                  placeholder="username@mail.com"
                  register={register}
                  error={errors.email}
-                 validation={{ required: 'Email name is required', pattern: { value: /^\w+@\w+\.\w+$/, message: 'Email address is required' } }}
+                 validation={{ required: 'Email name is required', pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid email address' } }}
              />
 
                 <InputField
