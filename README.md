@@ -2,7 +2,7 @@
 
 **UCS503: Software Engineering (Project), TIET Patiala, 2026-27 ODD**
 
-Signalist is an AI-assisted stock market tracker: live charts and company data, personal watchlists, email price alerts, a Gemini-powered paper trader and an autonomous AI trading agent.
+Signalist is an AI-assisted stock market tracker: live charts and company data, personal watchlists, email price alerts, a paper trader for practising with virtual money and an autonomous, Gemini-powered AI trading agent.
 
 **Live demo:** https://agentic-trading-six-puce.vercel.app/
 
